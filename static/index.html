@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LeakRadar — Sensitive File Scanner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <style>
+    [x-cloak] { display: none !important; }
+    .progress-bar { transition: width 0.3s ease; }
+    .fade-in { animation: fadeIn 0.35s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .pulse-ring {
+      animation: pulseRing 1.4s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
+    }
+    @keyframes pulseRing {
+      0%   { transform: scale(0.85); opacity: 0.7; }
+      50%  { transform: scale(1.1);  opacity: 0.3; }
+      100% { transform: scale(0.85); opacity: 0.7; }
+    }
+    .row-enter { animation: fadeIn 0.25s ease; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  </style>
+</head>
+
+<body class="bg-slate-50 min-h-full font-sans text-slate-800" x-data="app()" x-init="init()">
+
+  <!-- NAV -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <!-- Radar icon -->
+        <svg class="w-7 h-7 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="10"/>
+          <circle cx="12" cy="12" r="6"/>
+          <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>
+          <line x1="12" y1="12" x2="19" y2="5" stroke-linecap="round"/>
+        </svg>
+        <span class="font-semibold text-slate-800 text-[15px] tracking-tight">LeakRadar</span>
+        <span class="hidden sm:inline text-xs font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">beta</span>
+      </div>
+      <div class="flex items-center gap-4 text-sm text-slate-500">
+        <span class="hidden sm:block">Sensitive File Scanner</span>
+        <a href="https://github.com" target="_blank"
+           class="flex items-center gap-1.5 text-slate-600 hover:text-slate-900 transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483
+              0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466
+              -.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832
+              .092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688
+              -.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0
+              0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028
+              1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012
+              2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/>
+          </svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+
+    <!-- HERO + FORM -->
+    <div class="space-y-3">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Find exposed sensitive files</h1>
+        <p class="mt-1.5 text-slate-500 text-sm sm:text-base max-w-xl">
+          Scan any website for accidentally exposed credentials, backups, config files and secrets left in public directories.
+        </p>
+      </div>
+
+      <!-- Scan card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-6">
+
+        <!-- URL Input -->
+        <div class="space-y-1.5">
+          <label class="text-sm font-medium text-slate-700">Target URL</label>
+          <div class="flex gap-3">
+            <div class="relative flex-1">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657
+                    0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/>
+                </svg>
+              </span>
+              <input
+                x-model="url"
+                @keydown.enter="startScan()"
+                type="text"
+                placeholder="https://example.com"
+                class="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm
+                       focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
+                       placeholder:text-slate-400 bg-slate-50 focus:bg-white transition-colors"
+                :disabled="scanning"
+              />
+            </div>
+            <button
+              @click="startScan()"
+              :disabled="!url.trim() || scanning"
+              class="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200
+                     disabled:text-slate-400 text-white text-sm font-medium rounded-xl transition-colors shrink-0"
+            >
+              <template x-if="!scanning">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="m21 21-4.35-4.35"/>
+                </svg>
+              </template>
+              <template x-if="scanning">
+                <svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                  <path class="opacity-75" fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                </svg>
+              </template>
+              <span x-text="scanning ? 'Scanning…' : 'Scan'"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Categories -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-medium text-slate-700">Categories</span>
+            <div class="flex gap-3 text-xs text-slate-500">
+              <button @click="selectAllCategories()" class="hover:text-blue-600 transition-colors">Select all</button>
+              <span>·</span>
+              <button @click="clearCategories()" class="hover:text-blue-600 transition-colors">Clear</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <template x-for="(cat, id) in wordlists" :key="id">
+              <label
+                class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border cursor-pointer select-none
+                       transition-all text-sm"
+                :class="selectedCategories.includes(id)
+                  ? 'bg-blue-50 border-blue-200 text-blue-800'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'"
+              >
+                <input type="checkbox" class="hidden"
+                  :value="id"
+                  :checked="selectedCategories.includes(id)"
+                  @change="toggleCategory(id)"
+                />
+                <span class="w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 transition-colors"
+                  :class="selectedCategories.includes(id) ? 'bg-blue-600 border-blue-600' : 'border-slate-300 bg-white'">
+                  <svg x-show="selectedCategories.includes(id)" class="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                  </svg>
+                </span>
+                <span class="leading-tight" x-text="cat.label"></span>
+                <span class="ml-auto text-xs font-medium opacity-60" x-text="cat.count"></span>
+              </label>
+            </template>
+          </div>
+        </div>
+
+        <!-- Advanced options -->
+        <div x-data="{ open: false }">
+          <button @click="open = !open"
+            class="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-700 transition-colors">
+            <svg class="w-3.5 h-3.5 transition-transform" :class="open ? 'rotate-90' : ''"
+              fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+            </svg>
+            Advanced options
+          </button>
+          <div x-show="open" x-collapse class="mt-3 pt-3 border-t border-slate-100">
+            <div class="flex items-center gap-6">
+              <div class="flex items-center gap-3">
+                <label class="text-sm text-slate-600 shrink-0">Concurrency</label>
+                <input type="range" min="5" max="30" step="5" x-model.number="concurrency"
+                  class="w-28 accent-blue-600" />
+                <span class="text-sm font-medium text-slate-700 w-6" x-text="concurrency"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROGRESS (while scanning) -->
+    <div x-show="scanning || status === 'completed'" x-cloak x-transition class="space-y-4">
+
+      <!-- Progress bar card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+        <div class="flex items-center justify-between text-sm">
+          <div class="flex items-center gap-2.5 text-slate-700 font-medium">
+            <template x-if="scanning">
+              <span class="inline-flex">
+                <span class="w-2 h-2 bg-blue-500 rounded-full pulse-ring"></span>
+              </span>
+            </template>
+            <template x-if="!scanning && status === 'completed'">
+              <span class="w-2 h-2 bg-emerald-500 rounded-full inline-block"></span>
+            </template>
+            <span x-text="scanning ? 'Scanning…' : 'Scan complete'"></span>
+          </div>
+          <span class="text-slate-500">
+            <span x-text="progress.scanned"></span>
+            <span class="text-slate-300 mx-1">/</span>
+            <span x-text="progress.total"></span>
+            <span class="ml-1 text-slate-400">paths</span>
+          </span>
+        </div>
+        <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full bg-blue-500 rounded-full progress-bar"
+            :style="`width: ${progress.total ? Math.round(progress.scanned / progress.total * 100) : 0}%`">
+          </div>
+        </div>
+        <div x-show="scanning" class="text-xs text-slate-400 font-mono truncate">
+          Checking: <span class="text-slate-600" x-text="progress.currentPath || '…'"></span>
+        </div>
+      </div>
+
+      <!-- Stats row -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <template x-for="sev in ['critical','high','medium','low']" :key="sev">
+          <button
+            @click="severityFilter = severityFilter === sev ? 'all' : sev"
+            class="bg-white rounded-xl border shadow-sm px-4 py-3 text-left transition-all"
+            :class="{
+              'critical': severityFilter === sev ? 'border-red-400 ring-1 ring-red-300' : 'border-slate-200 hover:border-red-200',
+              'high':     severityFilter === sev ? 'border-orange-400 ring-1 ring-orange-300' : 'border-slate-200 hover:border-orange-200',
+              'medium':   severityFilter === sev ? 'border-yellow-400 ring-1 ring-yellow-300' : 'border-slate-200 hover:border-yellow-200',
+              'low':      severityFilter === sev ? 'border-green-400 ring-1 ring-green-300' : 'border-slate-200 hover:border-green-200',
+            }[sev]"
+          >
+            <div class="text-2xl font-bold" :class="{
+              'critical':'text-red-600','high':'text-orange-500','medium':'text-yellow-600','low':'text-green-600'
+            }[sev]" x-text="stats[sev]"></div>
+            <div class="text-xs text-slate-500 mt-0.5 capitalize" x-text="sev"></div>
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <!-- FINDINGS TABLE -->
+    <div x-show="findings.length > 0" x-cloak x-transition class="space-y-3 fade-in">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <h2 class="font-semibold text-slate-900">
+            Findings
+            <span class="text-slate-400 font-normal ml-1">
+              (<span x-text="filteredFindings.length"></span>
+              <template x-if="severityFilter !== 'all'">
+                <span x-text="` ${severityFilter}`"></span>
+              </template>)
+            </span>
+          </h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <!-- Severity filter -->
+          <select x-model="severityFilter"
+            class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-600
+                   focus:outline-none focus:ring-1 focus:ring-blue-400">
+            <option value="all">All severities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <!-- Export buttons -->
+          <button @click="exportJSON()"
+            class="flex items-center gap-1.5 text-xs border border-slate-200 rounded-lg px-2.5 py-1.5
+                   bg-white hover:bg-slate-50 text-slate-600 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
+            </svg>
+            JSON
+          </button>
+          <button @click="exportCSV()"
+            class="flex items-center gap-1.5 text-xs border border-slate-200 rounded-lg px-2.5 py-1.5
+                   bg-white hover:bg-slate-50 text-slate-600 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Table header -->
+        <div class="grid grid-cols-[100px_1fr_130px_80px_80px] gap-3 px-5 py-3 bg-slate-50 border-b
+                    border-slate-200 text-xs font-medium text-slate-500 uppercase tracking-wide">
+          <span>Severity</span>
+          <span>Path</span>
+          <span>Category</span>
+          <span>Status</span>
+          <span class="text-right">Size</span>
+        </div>
+
+        <!-- Rows -->
+        <div class="divide-y divide-slate-100">
+          <template x-for="(f, i) in filteredFindings" :key="f.url">
+            <div x-data="{ expanded: false }">
+              <div
+                @click="expanded = !expanded"
+                class="grid grid-cols-[100px_1fr_130px_80px_80px] gap-3 px-5 py-3.5 items-center
+                       cursor-pointer hover:bg-slate-50 transition-colors row-enter"
+              >
+                <!-- Severity badge -->
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold w-fit"
+                  :class="{
+                    'critical': 'bg-red-100 text-red-700',
+                    'high':     'bg-orange-100 text-orange-700',
+                    'medium':   'bg-yellow-100 text-yellow-700',
+                    'low':      'bg-green-100 text-green-700',
+                  }[f.severity]"
+                  x-text="f.severity.toUpperCase()">
+                </span>
+
+                <!-- Path -->
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-sm text-slate-800 truncate" x-text="f.path"></span>
+                    <svg class="w-3 h-3 text-slate-400 shrink-0 transition-transform"
+                      :class="expanded ? 'rotate-180' : ''"
+                      fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                  </div>
+                  <div class="text-xs text-slate-400 truncate mt-0.5" x-text="f.description"></div>
+                </div>
+
+                <!-- Category -->
+                <span class="text-xs text-slate-500 truncate" x-text="f.category_label"></span>
+
+                <!-- Status -->
+                <span class="inline-flex items-center gap-1 text-xs font-medium"
+                  :class="f.accessible ? 'text-red-600' : 'text-orange-500'">
+                  <span class="w-1.5 h-1.5 rounded-full"
+                    :class="f.accessible ? 'bg-red-500' : 'bg-orange-400'"></span>
+                  <span x-text="f.status"></span>
+                </span>
+
+                <!-- Size -->
+                <span class="text-xs text-slate-500 text-right font-mono"
+                  x-text="formatSize(f.content_length)">
+                </span>
+              </div>
+
+              <!-- Expanded detail -->
+              <div x-show="expanded" x-collapse class="border-t border-slate-100 bg-slate-50 px-5 py-4 space-y-3">
+                <div class="flex flex-wrap gap-4">
+                  <div>
+                    <div class="text-xs text-slate-400 mb-1">Full URL</div>
+                    <a :href="f.url" target="_blank"
+                      class="text-sm text-blue-600 hover:underline font-mono break-all" x-text="f.url"></a>
+                  </div>
+                  <div x-show="f.content_type">
+                    <div class="text-xs text-slate-400 mb-1">Content-Type</div>
+                    <span class="text-sm text-slate-700 font-mono" x-text="f.content_type"></span>
+                  </div>
+                  <div>
+                    <div class="text-xs text-slate-400 mb-1">Access</div>
+                    <span class="text-sm font-medium"
+                      :class="f.accessible ? 'text-red-600' : 'text-orange-500'"
+                      x-text="f.accessible ? 'File is readable (200 OK)' : 'File exists but is forbidden (403)'">
+                    </span>
+                  </div>
+                </div>
+                <div x-show="f.body_preview">
+                  <div class="text-xs text-slate-400 mb-1.5">Content preview</div>
+                  <pre class="text-xs bg-white border border-slate-200 rounded-lg p-3 overflow-x-auto
+                              text-slate-700 max-h-32 font-mono leading-relaxed whitespace-pre-wrap break-all"
+                    x-text="f.body_preview"></pre>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- Empty state for filter -->
+        <div x-show="findings.length > 0 && filteredFindings.length === 0"
+          class="py-12 text-center text-slate-400 text-sm">
+          No findings match this filter.
+        </div>
+      </div>
+    </div>
+
+    <!-- No findings state -->
+    <div x-show="status === 'completed' && findings.length === 0" x-cloak x-transition
+      class="bg-white rounded-2xl border border-emerald-200 shadow-sm p-10 text-center fade-in">
+      <div class="w-12 h-12 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-3">
+        <svg class="w-6 h-6 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+      </div>
+      <h3 class="font-semibold text-slate-900">No sensitive files found</h3>
+      <p class="text-sm text-slate-500 mt-1">No exposed files were detected for this target.</p>
+    </div>
+
+    <!-- Error state -->
+    <div x-show="status === 'error'" x-cloak x-transition
+      class="bg-white rounded-2xl border border-red-200 shadow-sm p-6 flex items-start gap-3 fade-in">
+      <div class="w-8 h-8 bg-red-50 rounded-lg flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="font-medium text-slate-900 text-sm">Scan error</div>
+        <div class="text-sm text-slate-500 mt-0.5" x-text="errorMessage"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="mt-16 border-t border-slate-200 bg-white">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2
+                text-xs text-slate-400">
+      <span>LeakRadar — Educational security tool. Use only on targets you own or have permission to test.</span>
+      <span>Built with FastAPI + Alpine.js</span>
+    </div>
+  </footer>
+
+<script>
+function app() {
+  return {
+    url: '',
+    scanning: false,
+    status: 'idle',   // idle | running | completed | error
+    scanId: null,
+    concurrency: 15,
+    selectedCategories: [],
+    wordlists: {},
+    progress: { scanned: 0, total: 0, currentPath: '' },
+    findings: [],
+    severityFilter: 'all',
+    errorMessage: '',
+
+    get stats() {
+      return {
+        critical: this.findings.filter(f => f.severity === 'critical').length,
+        high:     this.findings.filter(f => f.severity === 'high').length,
+        medium:   this.findings.filter(f => f.severity === 'medium').length,
+        low:      this.findings.filter(f => f.severity === 'low').length,
+      };
+    },
+
+    get filteredFindings() {
+      if (this.severityFilter === 'all') return this.findings;
+      return this.findings.filter(f => f.severity === this.severityFilter);
+    },
+
+    async init() {
+      try {
+        const res = await fetch('/api/wordlists');
+        this.wordlists = await res.json();
+        this.selectedCategories = Object.keys(this.wordlists);
+      } catch (e) {
+        console.error('Failed to load wordlists', e);
+      }
+    },
+
+    toggleCategory(id) {
+      if (this.selectedCategories.includes(id)) {
+        this.selectedCategories = this.selectedCategories.filter(c => c !== id);
+      } else {
+        this.selectedCategories.push(id);
+      }
+    },
+
+    selectAllCategories() {
+      this.selectedCategories = Object.keys(this.wordlists);
+    },
+
+    clearCategories() {
+      this.selectedCategories = [];
+    },
+
+    async startScan() {
+      if (!this.url.trim() || this.scanning) return;
+
+      this.scanning = true;
+      this.status = 'running';
+      this.findings = [];
+      this.progress = { scanned: 0, total: 0, currentPath: '' };
+      this.severityFilter = 'all';
+      this.errorMessage = '';
+
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            url: this.url.trim(),
+            categories: this.selectedCategories.length ? this.selectedCategories : null,
+            concurrency: this.concurrency,
+          }),
+        });
+        const { scan_id } = await res.json();
+        this.scanId = scan_id;
+        await this.streamResults(scan_id);
+      } catch (e) {
+        this.status = 'error';
+        this.errorMessage = e.message;
+        this.scanning = false;
+      }
+    },
+
+    async streamResults(scanId) {
+      const es = new EventSource(`/api/scan/${scanId}/stream`);
+
+      es.onmessage = (e) => {
+        const event = JSON.parse(e.data);
+
+        if (event.type === 'progress') {
+          this.progress.scanned = event.scanned;
+          this.progress.total = event.total;
+          this.progress.currentPath = event.path;
+        } else if (event.type === 'finding') {
+          this.findings.push(event.data);
+          // Keep sorted by severity
+          const order = { critical: 4, high: 3, medium: 2, low: 1 };
+          this.findings.sort((a, b) => (order[b.severity] || 0) - (order[a.severity] || 0));
+        } else if (event.type === 'done') {
+          this.status = 'completed';
+          this.scanning = false;
+          es.close();
+        } else if (event.type === 'error') {
+          this.status = 'error';
+          this.errorMessage = event.message;
+          this.scanning = false;
+          es.close();
+        }
+      };
+
+      es.onerror = () => {
+        if (this.status !== 'completed') {
+          this.status = 'error';
+          this.errorMessage = 'Connection lost. The scan may still be running.';
+          this.scanning = false;
+        }
+        es.close();
+      };
+    },
+
+    formatSize(bytes) {
+      if (!bytes) return '—';
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / 1048576).toFixed(1)} MB`;
+    },
+
+    exportJSON() {
+      const blob = new Blob([JSON.stringify(this.findings, null, 2)], { type: 'application/json' });
+      this._download(blob, `leakradar-${this._sanitizeHost()}.json`);
+    },
+
+    exportCSV() {
+      const headers = ['severity','path','category_label','status','content_length','accessible','url','description'];
+      const rows = this.findings.map(f =>
+        headers.map(h => `"${String(f[h] ?? '').replace(/"/g, '""')}"`).join(',')
+      );
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      this._download(blob, `leakradar-${this._sanitizeHost()}.csv`);
+    },
+
+    _sanitizeHost() {
+      try { return new URL(this.url.startsWith('http') ? this.url : 'https://' + this.url).hostname; }
+      catch { return 'export'; }
+    },
+
+    _download(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    },
+  };
+}
+</script>
+</body>
+</html>
